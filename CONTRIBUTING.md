@@ -87,4 +87,4 @@ Also run the **install smoke** locally: `/plugin marketplace add ~/code/scriptor
 
 ## License
 
-By contributing you agree your work is released under the [MIT License](LICENSE).
+By contributing you agree your work is released under the [GNU AGPL-3.0-or-later](LICENSE).

@@ -20,6 +20,12 @@ R_FILE = Path(__file__).resolve().parent / "rbridge" / "gsdesign.R"
 
 
 def compute(req):
+    # The R bridge computes exactly one design; refuse the others, never relabel it.
+    if req.get("test_type", "one_sided") != "one_sided" or req.get("sfu", "OF") != "OF":
+        raise ValueError("supported design: test_type 'one_sided', sfu 'OF' "
+                         "(Lan-DeMets O'Brien-Fleming spending)")
+    if int(req["k"]) < 2 or not 0 < float(req["alpha"]) < 1:
+        raise ValueError("k must be >= 2 and alpha in (0, 1)")
     if RSCRIPT is None:
         raise RuntimeError("Rscript not found — install R + gsDesign for interim boundaries")
     proc = subprocess.run(

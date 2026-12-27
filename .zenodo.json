@@ -1,0 +1,14 @@
+{
+  "title": "Scriptorium: a rigor and audit layer for scientific work",
+  "upload_type": "software",
+  "access_right": "open",
+  "license": "agpl-3.0-or-later",
+  "creators": [
+    {
+      "name": "Minarowski, Łukasz",
+      "affiliation": "Medical University of Bialystok",
+      "orcid": "0000-0002-2536-3508"
+    }
+  ],
+  "keywords": ["research integrity", "peer review", "citation verification", "statistics", "reporting guidelines", "Claude Code plugin"]
+}

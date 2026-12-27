@@ -53,8 +53,16 @@ def test_grim_failure_is_reliable_inconsistency():
     assert d["finding"]["status"] == "operational_fact"
 
 
+def _scrutiny_is_fixed():
+    p = subprocess.run(["Rscript", "-e", 'cat(packageVersion("scrutiny") >= "1.0.0")'],
+                       capture_output=True, text=True)
+    return p.stdout.strip() == "TRUE"
+
+
 def test_test3_failure_is_demoted_to_indeterminate():
-    # scrutiny issue #80: test 3 can false-positive → must NOT be a confident flag.
+    # scrutiny issue #80 (fixed in 1.0.0): test 3 can false-positive → must NOT be a confident flag.
+    if _scrutiny_is_fixed():
+        pytest.skip("scrutiny >= 1.0.0: test 3 is sound, no demotion")
     out = run_engine({"x": "5.23", "sd": "2.55", "n": 35})
     d = out["data"]
     assert d["consistent"] is False
@@ -62,3 +70,9 @@ def test_test3_failure_is_demoted_to_indeterminate():
     assert d["reliable"] is False
     assert d["finding"]["status"] == "working_hypothesis"   # demoted, not operational_fact
     assert d["finding"]["confidence"] < 1.0
+
+
+def test_trailing_zeros_and_integers_keep_their_decimals():
+    # "3.50" has two decimals: with n = 3 no sum of whole numbers gives it, but "4" is a rounded 3.67.
+    assert run_engine({"x": "3.50", "sd": "1.00", "n": 3})["data"]["consistent"] is False
+    assert run_engine({"x": "4", "sd": "1", "n": 3})["data"]["consistent"] is True

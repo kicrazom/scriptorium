@@ -20,7 +20,7 @@ Input/Output: stdin/stdout JSON envelopes (see scripts/lib/json_io.py).
 import json
 import sys
 from itertools import combinations
-from math import comb
+from math import comb, isfinite, isnan
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -36,40 +36,70 @@ def _rid(req):
     return provenance.run_id(seed=json.dumps(req, sort_keys=True))
 
 
-def check_assumptions(req):
+def _samples(req, min_n, count=None):
+    """Groups as finite floats. A NaN would make every later comparison silently false."""
     groups = [list(map(float, g)) for g in req["groups"]]
+    if len(groups) < 2 or (count and len(groups) != count):
+        raise ValueError(f"groups must hold {count or 'at least 2'} samples")
+    if any(len(g) < min_n for g in groups):
+        raise ValueError(f"each group needs at least {min_n} value(s)")
+    if not all(isfinite(x) for g in groups for x in g):
+        raise ValueError("groups must contain finite numbers only")
+    return groups
+
+
+def check_assumptions(req):
+    groups = _samples(req, 1)
     claimed_test = req.get("claimed_test")
 
     normal_violated = False
+    normal_testable = True
     per_group = []
     for i, g in enumerate(groups):
-        w, p = stats.shapiro(g)
+        # Shapiro is undefined for n < 3 and for constant data: untestable, not "not violated"
+        p = stats.shapiro(g)[1] if len(g) >= 3 and min(g) < max(g) else float("nan")
+        if isnan(p):
+            normal_testable = False
+            per_group.append({"group": i, "shapiro_p": None, "violated": None})
+            continue
         viol = p < ALPHA
         normal_violated = normal_violated or viol
         per_group.append({"group": i, "shapiro_p": round(p, 4), "violated": bool(viol)})
 
-    lev_w, lev_p = stats.levene(*groups)
-    var_violated = lev_p < ALPHA
+    lev_p = stats.levene(*groups)[1] if min(map(len, groups)) >= 2 else float("nan")
+    var_testable = not isnan(lev_p)
+    var_violated = bool(lev_p < ALPHA) if var_testable else False
 
+    testable = normal_testable and var_testable
     recommended = None
-    if claimed_test == "two_sample_t" and normal_violated:
+    if testable and claimed_test == "two_sample_t" and normal_violated:
         recommended = "mann_whitney"
 
     any_violation = normal_violated or var_violated
-    status = "operational_fact" if any_violation else "corroborated_inference"
-    confidence = 0.9 if any_violation else 0.8
-    claim = (
-        "parametric assumptions violated; nonparametric alternative recommended"
-        if any_violation else "parametric assumptions hold"
-    )
+    if not testable:
+        status, confidence = "working_hypothesis", 0.3
+        claim = "assumptions indeterminate: a sample is too small or constant (Shapiro/Levene undefined)"
+    elif any_violation:
+        status, confidence = "operational_fact", 0.9
+        claim = "parametric assumptions violated; nonparametric alternative recommended"
+    else:
+        status, confidence = "corroborated_inference", 0.8
+        claim = "parametric assumptions hold"
     finding = epistemic.make_finding(
         claim=claim, status=status, confidence=confidence,
         source=provenance.engine_trace("stat_run", run_id=_rid(req), anchor="assumptions"),
     )
     return {
         "assumptions": {
-            "normality": {"violated": bool(normal_violated), "per_group": per_group},
-            "equal_variance": {"violated": bool(var_violated), "levene_p": round(lev_p, 4)},
+            "normality": {
+                "violated": bool(normal_violated) if normal_testable else None,
+                "testable": normal_testable, "per_group": per_group,
+            },
+            "equal_variance": {
+                "violated": bool(var_violated) if var_testable else None,
+                "testable": var_testable,
+                "levene_p": round(lev_p, 4) if var_testable else None,
+            },
         },
         "recommended_alternative": recommended,
         "finding": finding,
@@ -77,25 +107,13 @@ def check_assumptions(req):
 
 
 def recompute_ttest(req):
-    a = list(map(float, req["groups"][0]))
-    b = list(map(float, req["groups"][1]))
+    a, b = _samples(req, 2, count=2)
     equal_var = bool(req.get("equal_var", True))
     res = stats.ttest_ind(a, b, equal_var=equal_var)
     t = float(res.statistic)
     p = float(res.pvalue)
-
-    mean_diff = (sum(a) / len(a)) - (sum(b) / len(b))
-    if equal_var:
-        df = len(a) + len(b) - 2
-    else:  # Welch–Satterthwaite
-        va, vb = _var(a), _var(b)
-        na, nb = len(a), len(b)
-        df = (va / na + vb / nb) ** 2 / (
-            (va / na) ** 2 / (na - 1) + (vb / nb) ** 2 / (nb - 1)
-        )
-    se = mean_diff / t if t != 0 else float("nan")
-    tcrit = stats.t.ppf(0.975, df)
-    ci = [mean_diff - tcrit * abs(se), mean_diff + tcrit * abs(se)]
+    df = float(res.df)
+    ci = res.confidence_interval(confidence_level=0.95)  # 95% CI of mean(a) - mean(b)
 
     claimed_p = req.get("claimed_p")
     p_matches = None if claimed_p is None else (abs(p - float(claimed_p)) <= 0.01)
@@ -105,15 +123,10 @@ def recompute_ttest(req):
         source=provenance.engine_trace("stat_run", run_id=_rid(req), anchor="recompute_ttest"),
     )
     return {
-        "t": round(t, 6), "df": round(float(df), 4), "p": p,
-        "ci95": [round(ci[0], 6), round(ci[1], 6)],
+        "t": round(t, 6), "df": round(df, 4), "p": p,
+        "ci95": [round(float(ci.low), 6), round(float(ci.high), 6)],
         "claimed_p": claimed_p, "p_matches_claim": p_matches, "finding": finding,
     }
-
-
-def _var(x):
-    m = sum(x) / len(x)
-    return sum((xi - m) ** 2 for xi in x) / (len(x) - 1)
 
 
 def grim(req):
@@ -138,8 +151,7 @@ def grim(req):
 
 
 def mann_whitney(req):
-    a = list(map(float, req["groups"][0]))
-    b = list(map(float, req["groups"][1]))
+    a, b = _samples(req, 1, count=2)
     res = stats.mannwhitneyu(a, b, alternative="two-sided")
     finding = epistemic.make_finding(
         claim="Mann-Whitney U computed", status="operational_fact", confidence=1.0,
@@ -190,27 +202,34 @@ def permutation_test(req):
     Input: {op, groups:[a,b], alternative?: two-sided|less|greater, n_resamples?: int,
             exact_max_perms?: int}
     """
-    a = list(map(float, req["groups"][0]))
-    b = list(map(float, req["groups"][1]))
+    a, b = _samples(req, 1, count=2)
     alternative = req.get("alternative", "two-sided")
     if alternative not in ("two-sided", "less", "greater"):
         raise ValueError(f"unknown alternative: {alternative!r}")
     exact_max = int(req.get("exact_max_perms", 10000))
     n_resamples = int(req.get("n_resamples", 10000))
 
+    if n_resamples < 1:
+        raise ValueError("n_resamples must be >= 1")
+
     pooled = np.array(a + b, dtype=float)
+    pooled -= pooled.mean()  # the difference is shift-invariant; centring keeps rounding small
     na = len(a)
     n = len(pooled)
     obs = _mean_diff(a, b)
     n_comb = comb(n, na)
-    gamma = 1e-14 * max(1.0, abs(obs))
+    obs_c = float(np.mean(pooled[:na]) - np.mean(pooled[na:]))
+    gamma = 1e-14 * float(np.max(np.abs(pooled)))  # relative to the data, so scale-invariant
 
-    def tally(stat_arr):
+    def p_value(stat_arr, extra):
+        """extra = 1 adds the observed split (Monte-Carlo). Two-sided doubles the smaller
+        tail, as scipy does."""
+        total = len(stat_arr) + extra
+        less = (int(np.sum(stat_arr <= obs_c + gamma)) + extra) / total
+        greater = (int(np.sum(stat_arr >= obs_c - gamma)) + extra) / total
         if alternative == "two-sided":
-            return int(np.sum(np.abs(stat_arr) >= abs(obs) - gamma))
-        if alternative == "less":
-            return int(np.sum(stat_arr <= obs + gamma))
-        return int(np.sum(stat_arr >= obs - gamma))
+            return min(1.0, 2 * min(less, greater))
+        return less if alternative == "less" else greater
 
     exact = n_comb <= exact_max
     seed = None
@@ -222,7 +241,7 @@ def permutation_test(req):
             mask = list(combo)
             rest = list(all_idx.difference(combo))
             stat[i] = np.mean(pooled[mask]) - np.mean(pooled[rest])
-        p = tally(stat) / n_comb  # exact: full enumeration, no +1 correction (matches scipy)
+        p = p_value(stat, 0)  # exact: full enumeration, no +1 correction (matches scipy)
         n_used = n_comb
         method = "exact (full enumeration)"
         status, confidence = "operational_fact", 1.0
@@ -235,7 +254,7 @@ def permutation_test(req):
             perm = rng.permutation(pooled)
             stat[i] = np.mean(perm[:na]) - np.mean(perm[na:])
         # Monte-Carlo: +1 correction (Phipson & Smyth 2010) — never reports p=0.
-        p = (tally(stat) + 1) / (n_resamples + 1)
+        p = p_value(stat, 1)
         n_used = n_resamples
         method = "monte_carlo (seeded)"
         status, confidence = "corroborated_inference", 0.9
@@ -269,9 +288,11 @@ def multiple_testing(req):
     pvals = list(map(float, req["pvalues"]))
     if not pvals:
         raise ValueError("pvalues must be a non-empty list")
-    if any(p < 0.0 or p > 1.0 for p in pvals):
+    if not all(0.0 <= p <= 1.0 for p in pvals):  # also false for NaN
         raise ValueError("pvalues must lie in [0, 1]")
     alpha = float(req.get("alpha", 0.05))
+    if not 0.0 < alpha < 1.0:
+        raise ValueError("alpha must be in (0, 1)")
     m = len(pvals)
     arr = np.array(pvals, dtype=float)
 

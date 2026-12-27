@@ -97,8 +97,8 @@ Adapt the slots to the design (rates p1/p2 and a relative risk for proportions; 
 
 ## Runtime
 
-**Preferred — the bundled engine (single source of truth).** For the **two-group means**
-design, do not re-implement the arithmetic: call the plugin's tested, golden-anchored engine
+**Preferred — the bundled engine (single source of truth).** For every
+design that the engine covers, do not re-implement the arithmetic: call the plugin's tested, golden-anchored engine
 `scripts/core/power_sample_size.py`, located via `${CLAUDE_PLUGIN_ROOT}`. It takes a JSON
 request on stdin and returns a JSON envelope whose `data.n_per_group` is the analytic
 solution (ceil) plus a graded `finding` with a provenance trace — so the reported N carries
@@ -107,13 +107,15 @@ its own source. Prefer this over an ad-hoc computation whenever the design match
 ```bash
 ENGINE="${CLAUDE_PLUGIN_ROOT}/scripts/core/power_sample_size.py"
 echo '{"test":"two_sample_t","effect_size":0.40,"alpha":0.05,"power":0.80,"ratio":1.0}' | python3 "$ENGINE"
-# -> {"status":"ok","data":{"n_per_group":64,"n_total":128,"finding":{...,"source":"scripts/core/power_sample_size.py#run=...:result"}}}
+# -> {"status":"ok","data":{"n_per_group":100,"n_total":200,"finding":{...,"source":"scripts/core/power_sample_size.py#run=...:result"}}}
 ```
 
 If the engine returns `{"status":"error",...}` (e.g. `statsmodels` not installed) or the
 design is one the engine does not yet cover, fall back to the Python routines or the
-explicit-formula path below — state which path produced the number. The engine currently
-covers `two_sample_t`; every other family uses the routines below until the engine grows.
+explicit-formula path below — state which path produced the number. The engine
+covers `two_sample_t`, `paired_t`, `one_sample_t`, `two_proportions`, `one_way_anova`,
+`correlation`, `survival_logrank_events`, and `linear_regression`, two-sided only. With
+`ratio` != 1 (two-sample t only) read `n_group1` and `n_group2`, not `n_per_group`.
 
 **Python routines** (`statsmodels.stats.power`, `pingouin`, `scipy.stats`) — for designs the
 bundled engine does not cover:

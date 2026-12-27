@@ -13,6 +13,8 @@
       "required": ["method", "assumptions", "finding"],
       "properties": {
         "n_per_group": {"type": "integer", "minimum": 1},
+        "n_group1": {"type": "integer", "minimum": 1},
+        "n_group2": {"type": "integer", "minimum": 1},
         "n_total": {"type": "integer", "minimum": 1},
         "events_required": {"type": "integer", "minimum": 1},
         "method": {"type": "string", "description": "Exact analytic routine used."},

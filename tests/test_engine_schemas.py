@@ -24,7 +24,7 @@ FIXTURE_ALIAS = {"power": "power_sample_size"}
 # Engines whose bespoke schema is delivered by THIS sprint (power already had one).
 SPRINT2_ENGINES = [
     "stat_run", "guideline_check", "citation_parse", "injection_scan",
-    "grimmer", "interim_boundaries", "epistemic_grade",
+    "grimmer", "interim_boundaries", "epistemic_grade", "scholarly_lookup",
 ]
 
 
@@ -92,7 +92,25 @@ NEGATIVE_CONTROLS = {
         "overall_status": "made_up", "overall_confidence": 0.6, "n_findings": 2,  # bad enum
         "finding": {"claim": "x", "status": "working_hypothesis",
                     "confidence": 0.6, "source": "s", "source_independence": 2}}},
+    "scholarly_lookup": {"status": "ok", "data": {
+        "op": "verify_references", "retrieved": "2026-12-27", "caveats": ["c"],
+        "counts": {"fabricated": 1}, "retracted": 0,
+        "results": [{"citation": "x", "status": "fabricated"}],  # never a verdict we give
+        "finding": {"claim": "x", "status": "corroborated_inference",
+                    "confidence": 0.9, "source": "s", "source_independence": 1}}},
 }
+
+
+@pytest.mark.parametrize("change", [
+    {"counts": None}, {"counts": {"fabricated": 1}},
+    {"results": [{"citation": None, "status": "found"}]},
+    {"results": [{"citation": "x", "status": "found", "record": {
+        "doi": "10.1/a", "title": "t", "notices": [], "retracted": "false"}}]}])
+def test_lookup_schema_rejects_malformed_verification(change):
+    out = json.loads(_fixture_for("scholarly_lookup").read_text())
+    out["data"].update(change)
+    with pytest.raises(jsonschema.ValidationError):
+        _validator("scholarly_lookup_response.schema.json").validate(out)
 
 
 @pytest.mark.parametrize("engine", sorted(NEGATIVE_CONTROLS))

@@ -39,8 +39,9 @@ def compute(req):
     r_out = json.loads(proc.stdout)
     consistent = bool(r_out["consistent"])
     reason = r_out["reason"]
-    # scrutiny issue #80: GRIMMER test 3 can false-positive → a test-3-only failure is unreliable.
-    reliable = "test 3" not in reason.lower()
+    # scrutiny issue #80: before 1.0.0, GRIMMER test 3 can false-positive, so a test-3-only
+    # failure is unreliable there.
+    reliable = bool(r_out.get("test3_sound")) or "test 3" not in reason.lower()
 
     rid = provenance.run_id(seed=json.dumps(req, sort_keys=True))
     source = provenance.engine_trace("grimmer", run_id=rid, anchor="scrutiny")

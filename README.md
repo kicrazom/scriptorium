@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/kicrazom/scriptorium/actions/workflows/ci.yml/badge.svg)](https://github.com/kicrazom/scriptorium/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
-[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.20582861-1682D4)](https://doi.org/10.5281/zenodo.20582861)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.20604541-1682D4)](https://doi.org/10.5281/zenodo.20604541)
 
 **An early-stage Claude Code plugin for scientific-workflow rigor — audit, compute, and grade research, offline-first.**
 
@@ -25,6 +25,9 @@ The AI-for-science market is crowded with tools that *generate*. Far fewer help 
 - Structural citation hygiene (orphan references, dangling markers).
 - Prompt-injection screen over untrusted documents (`injection_scan`) — flags embedded directives as findings to report, never to obey (heuristic; treat-as-data, per [SECURITY.md](SECURITY.md)).
 - Group-sequential boundaries (O'Brien-Fleming via gsDesign).
+
+**Networked lookup (tested engine, kept apart from the offline core):**
+- `scripts/net/scholarly_lookup.py` asks Crossref, doi.org, and OpenAlex directly, with no relay service in between. It checks a reference list (does the work exist, do the details agree, is there a retraction notice), finds existing reviews and meta-analyses, counts papers per year on a topic, and follows references and citations. Refused in reviewer mode.
 - Graduated epistemic grading with weakest-link aggregation.
 - **Behavioral injection-refusal harness** — goes beyond *detecting* injection to verifying agents actually **refuse** an embedded directive. The core (schemas, verdict logic, untrusted-data prompt framing, redacted report) is deterministic and default-CI; a model-gated run against a real agent + judge backend (pluggable: `claude_cli` / `codex_cli` / `local_vllm`, skip-if-unavailable) sits behind `SCRIPTORIUM_RUN_LLM_JUDGE=1`. See [docs/behavioral-validation.md](docs/behavioral-validation.md).
 
@@ -66,6 +69,13 @@ Output (abridged) — note the `finding.source` provenance trace:
              "source":"scripts/core/power_sample_size.py#run=..."}}}
 ```
 
+Check a reference (this one goes online, to Crossref):
+
+```bash
+echo '{"op":"verify_references","references":["10.1016/S0140-6736(97)11096-0"]}' \
+  | python scripts/net/scholarly_lookup.py     # -> found, "retracted": true
+```
+
 More input → output fixtures live in [`examples/`](examples/).
 
 ## Testing
@@ -89,6 +99,7 @@ Tests live next to what they cover, **not** in a flat `tests/` directory:
 |---|---|
 | `tests/core/test_power_sample_size.py` | every power design: known-value/recompute assertions, input-validation rejections, deterministic-provenance check |
 | `tests/core/test_stat_run.py`, `test_guideline_check.py`, `test_citation_parse.py`, `test_epistemic_grade.py`, `test_grimmer.py`, `test_injection_scan.py`, `test_interim_boundaries.py` | the other engines |
+| `tests/net/test_scholarly_lookup.py` | the networked lookup engine, with canned registry answers (no network in CI) |
 | `tests/lib/test_{json_io,provenance,epistemic,profile}.py` | shared libraries |
 | `tests/test_schemas.py` | every example fixture validated against the JSON schemas, plus malformed-input rejection |
 
@@ -112,7 +123,7 @@ The name evokes the medieval *scriptorium* — the room where manuscripts were w
 
 | Skill | Stage | What it does |
 |---|---|---|
-| [literature-search](skills/literature-search/SKILL.md) | DISCOVER | Structured database query → literature note; PMIDs/DOIs from tool responses only, zero invented citations. |
+| [literature-search](skills/literature-search/SKILL.md) | DISCOVER | Structured database query → literature note; PMIDs/DOIs from tool responses only, zero invented citations. Uses the networked lookup engine for reference checks and existing-review searches. |
 | [reporting-guideline-check](skills/reporting-guideline-check/SKILL.md) | REVIEW | Reporting checklist (STROBE/CONSORT/PRISMA/TRIPOD + extended) → compliance table, gap list, fixes. |
 | [epistemic-status](skills/epistemic-status/SKILL.md) | all | Graduated evidence status + confidence + source independence for any claim, with explicit promotion thresholds. |
 | [field-note-from-url](skills/field-note-from-url/SKILL.md) | INGEST | URL → structured note with provenance frontmatter; stub pattern for blocked sources. |
@@ -124,7 +135,7 @@ The name evokes the medieval *scriptorium* — the room where manuscripts were w
 
 ## Privacy & security
 
-The reviewer path is offline by design (no network tools) and, where the host supports it, network-sandboxed — an operational confidentiality boundary, not cryptographic isolation. Read-only retrieval, no manuscript indexing, no paywall bypass. Full model: [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md).
+The reviewer path is offline by design (no network tools) and local-only for knowledge-base queries. A network sandbox helper exists, but no reviewer step runs in it yet. This is an operational confidentiality boundary, not cryptographic isolation. Read-only retrieval, no manuscript indexing, no paywall bypass. Full model: [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md).
 
 ## Configuration
 

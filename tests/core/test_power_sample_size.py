@@ -171,3 +171,22 @@ def test_linear_regression_rejects_zero_f2():
     out = run_engine({"test": "linear_regression", "f2": 0.0, "num_predictors": 3})
     assert out["status"] == "error"
     assert "f2" in out["message"]
+
+
+def test_survival_allocation_fractions():
+    base = {"test": "survival_logrank_events", "hazard_ratio": 0.7}
+    events = [run_engine({**base, **a})["data"]["events_required"]
+              for a in ({"p1": 0.8, "p2": 0.2}, {"p1": 0.8}, {"p2": 0.2})]
+    assert events == [386, 386, 386]
+    for bad in ({"p1": 0.8, "p2": 0.8}, {"p1": -0.1, "p2": 0.2}, {"p1": "NaN"}):
+        assert run_engine({**base, **bad})["status"] == "error"
+
+
+def test_unequal_allocation_is_explicit_and_unsupported_options_are_refused():
+    d = run_engine({"test": "two_sample_t", "effect_size": 0.5, "ratio": 2})["data"]
+    assert (d["n_group1"], d["n_group2"], d["n_total"]) == (48, 96, 144)
+    assert "48 + 96" in d["finding"]["claim"]
+    for bad in ({"test": "two_proportions", "p1": 0.3, "p2": 0.5, "ratio": 2},
+                {"test": "two_sample_t", "effect_size": 0.5, "alternative": "larger"},
+                {"test": "two_sample_t", "effect_size": "NaN"}):
+        assert run_engine(bad)["status"] == "error"
