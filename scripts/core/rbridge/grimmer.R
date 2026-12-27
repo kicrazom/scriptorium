@@ -29,9 +29,10 @@ decimals <- function(s) if (grepl(".", s, fixed = TRUE)) nchar(sub("^[^.]*[.]", 
 
 fixed <- packageVersion("scrutiny") >= "1.0.0"
 res <- suppressWarnings(if (fixed) {
-  grimmer(x = as.numeric(x), sd = as.numeric(sd), n = as.integer(req$n),
-          digits_x = decimals(x), digits_sd = decimals(sd), items_averaged = items,
-          data_type = "integer", show_reason = TRUE)
+  # only the mapper returns the reason in 1.0.0
+  grimmer_map(data.frame(x = as.numeric(x), sd = as.numeric(sd), n = as.integer(req$n)),
+              digits_x = decimals(x), digits_sd = decimals(sd), items_averaged = items,
+              data_type = "integer")[c("consistency", "reason")]
 } else {
   grimmer(x = x, sd = sd, n = as.integer(req$n), items = items, show_reason = TRUE)
 })
