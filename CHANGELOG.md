@@ -37,6 +37,8 @@ All notable changes to scriptorium are documented here. Format loosely follows
 - `power_sample_size`: survival allocation fractions must be in (0, 1) and sum to 1; one fraction
   defines the other. Unequal allocation returns `n_group1` and `n_group2`. Options that the engine
   does not compute (one-sided, `ratio` outside the two-sample t-test) are refused.
+- `grimmer` supports `scrutiny` 1.0.0, which changed the arguments of `grimmer()` and fixed the
+  test 3 bug (#80). The demotion to "indeterminate" now applies only to older versions.
 - `interim_boundaries` refuses designs other than one-sided Lan-DeMets O'Brien-Fleming. Before, it
   computed that design and labelled it with the requested one.
 - Reviewer mode audits the imports of the knowledge-base provider (PR #3). `status()` and the docs
