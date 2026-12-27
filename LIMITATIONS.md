@@ -40,8 +40,8 @@ confidentiality. The trade-off: it cannot check whether a cited reference exists
 a claim online. Reference verification is a separate, explicitly online step.
 
 ## Offline confidentiality is not cryptographic security
-"Offline / no-egress" means the reviewer path has no network tools and (where supported) runs
-under a network-isolating sandbox. It is a strong operational boundary, **not** an encryption
+"Offline / no-egress" means the reviewer path has no network tools. It does not yet run in a
+network-isolating sandbox. It is a strong operational boundary, **not** an encryption
 or formal-isolation guarantee. Host compromise, side channels, or a misconfigured environment
 can still leak data. See [SECURITY.md](SECURITY.md) and [PRIVACY.md](PRIVACY.md).
 

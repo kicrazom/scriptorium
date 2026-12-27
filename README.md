@@ -135,7 +135,7 @@ The name evokes the medieval *scriptorium* — the room where manuscripts were w
 
 ## Privacy & security
 
-The reviewer path is offline by design (no network tools) and, where the host supports it, network-sandboxed — an operational confidentiality boundary, not cryptographic isolation. Read-only retrieval, no manuscript indexing, no paywall bypass. Full model: [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md).
+The reviewer path is offline by design (no network tools) and local-only for knowledge-base queries. A network sandbox helper exists, but no reviewer step runs in it yet. This is an operational confidentiality boundary, not cryptographic isolation. Read-only retrieval, no manuscript indexing, no paywall bypass. Full model: [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md).
 
 ## Configuration
 

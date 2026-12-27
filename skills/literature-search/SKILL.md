@@ -122,8 +122,8 @@ Rules:
 - `query` takes `AND`, `OR`, `NOT`, brackets, and quoted phrases. `limit` is 50 at most; compare
   `total` with the number of returned rows and say so when the list is cut.
 - Report `doi_not_registered` and `no_match` as "not found in the registry", never as
-  "fabricated". Read the record behind `found_with_differences` and
-  `doi_points_to_different_title` before you call it an error.
+  "fabricated". Read the record behind `found_with_differences`
+  (see `differs`), `found_title_unconfirmed`, and `doi_points_to_different_title` before you call it an error.
 - `lookup_failed` means no answer. Do not count it as checked.
 - Pass on the `caveats`. For a planned review, tell the user to check PROSPERO by hand.
 - Never use it on a manuscript under confidential review.

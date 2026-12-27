@@ -20,7 +20,7 @@ Input/Output: stdin/stdout JSON envelopes (see scripts/lib/json_io.py).
 import json
 import sys
 from itertools import combinations
-from math import comb, isnan
+from math import comb, isfinite, isnan
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -36,16 +36,29 @@ def _rid(req):
     return provenance.run_id(seed=json.dumps(req, sort_keys=True))
 
 
-def check_assumptions(req):
+def _samples(req, min_n, count=None):
+    """Groups as finite floats. A NaN would make every later comparison silently false."""
     groups = [list(map(float, g)) for g in req["groups"]]
+    if len(groups) < 2 or (count and len(groups) != count):
+        raise ValueError(f"groups must hold {count or 'at least 2'} samples")
+    if any(len(g) < min_n for g in groups):
+        raise ValueError(f"each group needs at least {min_n} value(s)")
+    if not all(isfinite(x) for g in groups for x in g):
+        raise ValueError("groups must contain finite numbers only")
+    return groups
+
+
+def check_assumptions(req):
+    groups = _samples(req, 1)
     claimed_test = req.get("claimed_test")
 
     normal_violated = False
     normal_testable = True
     per_group = []
     for i, g in enumerate(groups):
-        w, p = stats.shapiro(g)
-        if isnan(p):  # Shapiro returns NaN for n < 3 — untestable, not "not violated"
+        # Shapiro is undefined for n < 3 and for constant data: untestable, not "not violated"
+        p = stats.shapiro(g)[1] if len(g) >= 3 and min(g) < max(g) else float("nan")
+        if isnan(p):
             normal_testable = False
             per_group.append({"group": i, "shapiro_p": None, "violated": None})
             continue
@@ -53,7 +66,7 @@ def check_assumptions(req):
         normal_violated = normal_violated or viol
         per_group.append({"group": i, "shapiro_p": round(p, 4), "violated": bool(viol)})
 
-    lev_w, lev_p = stats.levene(*groups)
+    lev_p = stats.levene(*groups)[1] if min(map(len, groups)) >= 2 else float("nan")
     var_testable = not isnan(lev_p)
     var_violated = bool(lev_p < ALPHA) if var_testable else False
 
@@ -65,7 +78,7 @@ def check_assumptions(req):
     any_violation = normal_violated or var_violated
     if not testable:
         status, confidence = "working_hypothesis", 0.3
-        claim = "assumptions indeterminate: sample too small to test (Shapiro/Levene returned NaN)"
+        claim = "assumptions indeterminate: a sample is too small or constant (Shapiro/Levene undefined)"
     elif any_violation:
         status, confidence = "operational_fact", 0.9
         claim = "parametric assumptions violated; nonparametric alternative recommended"
@@ -94,8 +107,7 @@ def check_assumptions(req):
 
 
 def recompute_ttest(req):
-    a = list(map(float, req["groups"][0]))
-    b = list(map(float, req["groups"][1]))
+    a, b = _samples(req, 2, count=2)
     equal_var = bool(req.get("equal_var", True))
     res = stats.ttest_ind(a, b, equal_var=equal_var)
     t = float(res.statistic)
@@ -139,8 +151,7 @@ def grim(req):
 
 
 def mann_whitney(req):
-    a = list(map(float, req["groups"][0]))
-    b = list(map(float, req["groups"][1]))
+    a, b = _samples(req, 1, count=2)
     res = stats.mannwhitneyu(a, b, alternative="two-sided")
     finding = epistemic.make_finding(
         claim="Mann-Whitney U computed", status="operational_fact", confidence=1.0,
@@ -191,27 +202,34 @@ def permutation_test(req):
     Input: {op, groups:[a,b], alternative?: two-sided|less|greater, n_resamples?: int,
             exact_max_perms?: int}
     """
-    a = list(map(float, req["groups"][0]))
-    b = list(map(float, req["groups"][1]))
+    a, b = _samples(req, 1, count=2)
     alternative = req.get("alternative", "two-sided")
     if alternative not in ("two-sided", "less", "greater"):
         raise ValueError(f"unknown alternative: {alternative!r}")
     exact_max = int(req.get("exact_max_perms", 10000))
     n_resamples = int(req.get("n_resamples", 10000))
 
+    if n_resamples < 1:
+        raise ValueError("n_resamples must be >= 1")
+
     pooled = np.array(a + b, dtype=float)
+    pooled -= pooled.mean()  # the difference is shift-invariant; centring keeps rounding small
     na = len(a)
     n = len(pooled)
     obs = _mean_diff(a, b)
     n_comb = comb(n, na)
-    gamma = 1e-14 * max(1.0, abs(obs))
+    obs_c = float(np.mean(pooled[:na]) - np.mean(pooled[na:]))
+    gamma = 1e-14 * float(np.max(np.abs(pooled)))  # relative to the data, so scale-invariant
 
-    def tally(stat_arr):
+    def p_value(stat_arr, extra):
+        """extra = 1 adds the observed split (Monte-Carlo). Two-sided doubles the smaller
+        tail, as scipy does."""
+        total = len(stat_arr) + extra
+        less = (int(np.sum(stat_arr <= obs_c + gamma)) + extra) / total
+        greater = (int(np.sum(stat_arr >= obs_c - gamma)) + extra) / total
         if alternative == "two-sided":
-            return int(np.sum(np.abs(stat_arr) >= abs(obs) - gamma))
-        if alternative == "less":
-            return int(np.sum(stat_arr <= obs + gamma))
-        return int(np.sum(stat_arr >= obs - gamma))
+            return min(1.0, 2 * min(less, greater))
+        return less if alternative == "less" else greater
 
     exact = n_comb <= exact_max
     seed = None
@@ -223,7 +241,7 @@ def permutation_test(req):
             mask = list(combo)
             rest = list(all_idx.difference(combo))
             stat[i] = np.mean(pooled[mask]) - np.mean(pooled[rest])
-        p = tally(stat) / n_comb  # exact: full enumeration, no +1 correction (matches scipy)
+        p = p_value(stat, 0)  # exact: full enumeration, no +1 correction (matches scipy)
         n_used = n_comb
         method = "exact (full enumeration)"
         status, confidence = "operational_fact", 1.0
@@ -236,7 +254,7 @@ def permutation_test(req):
             perm = rng.permutation(pooled)
             stat[i] = np.mean(perm[:na]) - np.mean(perm[na:])
         # Monte-Carlo: +1 correction (Phipson & Smyth 2010) — never reports p=0.
-        p = (tally(stat) + 1) / (n_resamples + 1)
+        p = p_value(stat, 1)
         n_used = n_resamples
         method = "monte_carlo (seeded)"
         status, confidence = "corroborated_inference", 0.9
@@ -270,9 +288,11 @@ def multiple_testing(req):
     pvals = list(map(float, req["pvalues"]))
     if not pvals:
         raise ValueError("pvalues must be a non-empty list")
-    if any(p < 0.0 or p > 1.0 for p in pvals):
+    if not all(0.0 <= p <= 1.0 for p in pvals):  # also false for NaN
         raise ValueError("pvalues must lie in [0, 1]")
     alpha = float(req.get("alpha", 0.05))
+    if not 0.0 < alpha < 1.0:
+        raise ValueError("alpha must be in (0, 1)")
     m = len(pvals)
     arr = np.array(pvals, dtype=float)
 

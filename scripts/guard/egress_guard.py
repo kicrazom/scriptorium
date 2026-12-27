@@ -117,7 +117,7 @@ def run_sandboxed(cmd):
 def status(mode):
     """Disclose which defense levels are active. Never overclaims level 3."""
     if sandbox_available():
-        level_3 = "active (unshare -rn)"
+        level_3 = "available, not enforced (unshare -rn; only run_sandboxed uses it)"
     else:
         level_3 = "unavailable — best-effort (levels 1+2)"
     return {"mode": mode, "level_1": "active", "level_2": "active", "level_3": level_3}

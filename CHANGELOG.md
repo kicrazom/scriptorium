@@ -9,8 +9,8 @@ All notable changes to scriptorium are documented here. Format loosely follows
 
 ### Added
 - **`scripts/net/scholarly_lookup.py`**: one stdlib-only engine that asks Crossref, doi.org, and
-  OpenAlex directly. `verify_references` checks that a work is registered, that year, volume, first
-  page, and first author agree, and whether Crossref lists a retraction notice; it separates "not
+  OpenAlex directly. `verify_references` checks that a work is registered, that title, first author,
+  year, volume, and first page agree (compared by position when the citation style can be parsed), and whether Crossref lists a retraction notice; it separates "not
   registered", "registered with another agency", and "lookup failed", and never says "fabricated".
   `search` finds existing reviews and meta-analyses, `saturation` counts papers per year, and
   `snowball` follows references and citations. Refused in reviewer mode; kept out of `scripts/core/`.
@@ -29,6 +29,19 @@ All notable changes to scriptorium are documented here. Format loosely follows
   technical-review | teaching-notes.
 
 ### Fixed
+- `stat_run`: empty groups and NaN or infinite values are errors, not p = 0. `check_assumptions`
+  abstains when a sample is too small or constant (PR #2). The t-test CI is finite for equal means
+  (PR #2). `multiple_testing` validates alpha and rejects NaN. The two-sided permutation p now
+  doubles the smaller tail, as SciPy does, and does not depend on the measurement unit, so
+  **results for asymmetric data differ from 1.3.0**.
+- `power_sample_size`: survival allocation fractions must be in (0, 1) and sum to 1; one fraction
+  defines the other. Unequal allocation returns `n_group1` and `n_group2`. Options that the engine
+  does not compute (one-sided, `ratio` outside the two-sample t-test) are refused.
+- `interim_boundaries` refuses designs other than one-sided Lan-DeMets O'Brien-Fleming. Before, it
+  computed that design and labelled it with the requested one.
+- Reviewer mode audits the imports of the knowledge-base provider (PR #3). `status()` and the docs
+  say that the network sandbox is available but not enforced.
+- The `power-sample-size` example shows the numbers that the engine returns (100 per group, 200 total).
 - `plugin.json` and `marketplace.json` still said version 1.0.0, and `plugin.json` and
   `CONTRIBUTING.md` still said MIT. They now match `LICENSE` (AGPL-3.0-or-later) and the release.
 - CI: ruff pinned below 0.16, which reports 108 new findings on unchanged code.

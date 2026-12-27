@@ -60,6 +60,7 @@
             "found": 1,
             "doi_not_registered": 1
         },
+        "checked": 2,
         "retracted": 1,
         "caveats": [
             "An unmatched reference or unregistered DOI is a lead to check, not proof of fabrication.",
@@ -67,7 +68,7 @@
             "A match shows that the work exists, not that it supports the citing sentence."
         ],
         "finding": {
-            "claim": "2 reference(s) checked: doi_not_registered 1, found 1; retraction notice on 1",
+            "claim": "2 of 2 reference(s) checked: doi_not_registered 1, found 1; retraction notice on 1",
             "status": "corroborated_inference",
             "confidence": 0.9,
             "source": "scripts/net/scholarly_lookup.py#run=09e752b5611f:verify_references",

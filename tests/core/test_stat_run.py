@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 ENGINE = ROOT / "scripts" / "core" / "stat_run.py"
 
@@ -200,3 +202,35 @@ def test_multiple_testing_matches_statsmodels():
 def test_multiple_testing_rejects_out_of_range():
     out = run_engine({"op": "multiple_testing", "pvalues": [0.1, 1.5]})
     assert out["status"] == "error"
+
+
+# --- regressions from the pre-release review of 1.4.0 -----------------------------------------
+
+@pytest.mark.parametrize("req", [
+    {"op": "permutation_test", "groups": [[], [1, 2]]},
+    {"op": "permutation_test", "groups": [[1, 2], ["NaN", 3]]},
+    {"op": "check_assumptions", "groups": [[], [1, 2, 3]]},
+    {"op": "mann_whitney", "groups": [[1, 2], ["NaN", 3]]},
+    {"op": "recompute_ttest", "groups": [[1], [1, 2]]},
+    {"op": "multiple_testing", "pvalues": [0.8, 0.9], "alpha": 5},
+    {"op": "multiple_testing", "pvalues": [0.01, "NaN"]}])
+def test_invalid_samples_are_errors_not_results(req):
+    assert run_engine(req)["status"] == "error"
+
+
+def test_constant_groups_do_not_satisfy_assumptions():
+    out = run_engine({"op": "check_assumptions", "groups": [[1, 1, 1], [2, 2, 2]]})
+    assert "indeterminate" in out["data"]["finding"]["claim"]
+
+
+def test_permutation_two_sided_matches_scipy_on_asymmetric_data():
+    a, b = [1, 2, 3], [4, 5, 6, 7, 8, 20]
+    out = run_engine({"op": "permutation_test", "groups": [a, b]})
+    assert out["data"]["p"] == pytest.approx(_scipy_perm(a, b, "two-sided"), abs=1e-12)
+
+
+@pytest.mark.parametrize("scale", [1e-16, 1, 1e12])
+def test_permutation_p_does_not_depend_on_units(scale):
+    groups = [[x * scale for x in g] for g in ([1, 2, 3, 4], [5, 6, 7, 8])]
+    out = run_engine({"op": "permutation_test", "groups": groups})
+    assert out["data"]["p"] == pytest.approx(2 / 70)

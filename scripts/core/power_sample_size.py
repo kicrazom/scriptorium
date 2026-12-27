@@ -92,12 +92,29 @@ def linear_regression(f2, num_predictors, alpha, power):
     raise ValueError("regression power did not converge within n < 1e6")
 
 
+def _allocation(req):
+    """Survival allocation fractions; one alone defines the other, none means 1:1."""
+    p1, p2 = req.get("p1"), req.get("p2")
+    if p1 is None and p2 is None:
+        return 0.5, 0.5
+    if p1 is None:
+        return 1 - float(p2), float(p2)
+    return float(p1), 1 - float(p1) if p2 is None else float(p2)
+
+
 def _validate(req):
     """Range-check inputs before computing — a rigor tool must not assume good inputs.
     Raises ValueError with a clear message (surfaced as an error envelope)."""
     test = req.get("test")
     alpha = float(req.get("alpha", 0.05))
     power = float(req.get("power", 0.80))
+    for key in ("effect_size", "ratio", "p1", "p2", "r", "hazard_ratio", "f2"):
+        if key in req and not math.isfinite(float(req[key])):
+            raise ValueError(f"{key} must be a finite number")
+    if req.get("alternative", "two-sided") != "two-sided":
+        raise ValueError("only alternative='two-sided' is supported")
+    if test != "two_sample_t" and float(req.get("ratio", 1.0)) != 1.0:
+        raise ValueError("ratio != 1 is supported for two_sample_t only")
     if not 0 < alpha < 1:
         raise ValueError("alpha must be in (0, 1)")
     if not 0 < power < 1:
@@ -126,6 +143,9 @@ def _validate(req):
         hr = float(req["hazard_ratio"])
         if hr <= 0 or hr == 1:
             raise ValueError("hazard_ratio must be > 0 and != 1 (ln HR drives the formula)")
+        p1, p2 = _allocation(req)
+        if not (0 < p1 < 1 and 0 < p2 < 1 and math.isclose(p1 + p2, 1.0, abs_tol=1e-6)):
+            raise ValueError("p1 and p2 are allocation fractions: each in (0, 1), sum 1")
     elif test == "linear_regression":
         if float(req["f2"]) <= 0:
             raise ValueError("f2 must be > 0")
@@ -139,15 +159,20 @@ def compute(req):
     alpha = float(req.get("alpha", 0.05))
     power = float(req.get("power", 0.80))
     base = {"alpha": alpha, "power": power, "alternative": "two-sided"}
+    extra = {}
 
     if test == "two_sample_t":
         effect_size = float(req["effect_size"])
         ratio = float(req.get("ratio", 1.0))
         n_per_group = two_sample_t(effect_size, alpha, power, ratio)
-        n_total = n_per_group + int(math.ceil(n_per_group * ratio))
+        n_group2 = int(math.ceil(n_per_group * ratio))
+        n_total = n_per_group + n_group2
+        extra = {"n_group1": n_per_group, "n_group2": n_group2}
         method = "statsmodels.stats.power.TTestIndPower"
         assumptions = {**base, "effect_size_d": effect_size, "ratio": ratio}
-        claim = f"n={n_per_group}/group for d={effect_size}, alpha={alpha}, power={power}"
+        size = (f"n={n_per_group}/group" if n_group2 == n_per_group
+                else f"n={n_per_group} + {n_group2} (group 1 + group 2)")
+        claim = f"{size} for d={effect_size}, alpha={alpha}, power={power}"
     elif test == "paired_t":
         effect_size = float(req["effect_size"])
         n_per_group = paired_t(effect_size, alpha, power)
@@ -188,8 +213,7 @@ def compute(req):
         claim = f"n={n_per_group} for r={r}, alpha={alpha}, power={power}"
     elif test == "survival_logrank_events":
         hr = float(req["hazard_ratio"])
-        p1 = float(req.get("p1", 0.5))
-        p2 = float(req.get("p2", 0.5))
+        p1, p2 = _allocation(req)
         events = survival_logrank_events(hr, alpha, power, p1, p2)
         method = "Schoenfeld log-rank events (closed form)"
         assumptions = {**base, "hazard_ratio": hr, "p1": p1, "p2": p2,
@@ -220,7 +244,7 @@ def compute(req):
         source=provenance.engine_trace("power_sample_size", run_id=rid, anchor="result"),
         source_independence=1,
     )
-    return {"n_per_group": n_per_group, "n_total": n_total,
+    return {"n_per_group": n_per_group, "n_total": n_total, **extra,
             "method": method, "assumptions": assumptions, "finding": finding}
 
 

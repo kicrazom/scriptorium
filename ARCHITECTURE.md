@@ -23,7 +23,7 @@ L0  Deterministic core  (tested Python engines — invoked as JSON-in/JSON-out C
    │
 L1  KB-provider  (folder / obsidian / rag·cag stubs — query(claim)→graded evidence)
    │
-L3  Mode-guard  (orthogonal — reviewer path: offline, network-sandboxed where supported)
+L3  Mode-guard  (orthogonal — reviewer path: no network tools, local backends only)
    │
    ▼
 JSON envelope:  { status, data, finding{ claim, status, confidence, source } }

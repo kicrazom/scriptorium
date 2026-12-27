@@ -13,7 +13,7 @@ clean scan does not prove a document is safe (novel injections evade fixed patte
 `tests/fixtures/adversarial/` for the tested corpus and [LIMITATIONS.md](LIMITATIONS.md).
 
 ## Confidentiality boundary
-The `peer-reviewer` path has no network tools and, where supported, runs network-isolated.
+The `peer-reviewer` path has no network tools. A sandbox helper (`run_sandboxed`) exists, but no reviewer step uses it yet.
 This is an **operational** boundary that removes the normal egress paths — it is not
 encryption or a formally verified sandbox. Do not rely on it as the sole control for highly
 sensitive material; pair it with host-level controls.

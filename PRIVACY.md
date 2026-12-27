@@ -10,8 +10,8 @@ It is yours, kept out of version control, and never transmitted by any component
 ## Offline peer-review mode
 The `peer-reviewer` agent is granted **no network tools** (no WebFetch / WebSearch / MCP).
 It reads the manuscript, reasons, and returns a report; it has no mechanism to send the
-manuscript anywhere. Where the host supports it, the reviewer path can additionally run under
-a network-isolating sandbox. This is an operational boundary, not cryptographic isolation —
+manuscript anywhere. The code also has a network-isolating sandbox helper, but no reviewer step
+runs in it yet. This is an operational boundary, not cryptographic isolation —
 see [SECURITY.md](SECURITY.md) and [LIMITATIONS.md](LIMITATIONS.md).
 
 ## Read-only retrieval agents

@@ -82,7 +82,7 @@ def test_status_level3_honest():
     st = g.status(mode="reviewer")
     available = g.sandbox_available()
     if available:
-        assert "active" in st["level_3"]
+        assert "available, not enforced" in st["level_3"]
     else:
         assert "best-effort" in st["level_3"]
     assert st["level_1"] == "active"

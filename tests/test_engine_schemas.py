@@ -101,6 +101,18 @@ NEGATIVE_CONTROLS = {
 }
 
 
+@pytest.mark.parametrize("change", [
+    {"counts": None}, {"counts": {"fabricated": 1}},
+    {"results": [{"citation": None, "status": "found"}]},
+    {"results": [{"citation": "x", "status": "found", "record": {
+        "doi": "10.1/a", "title": "t", "notices": [], "retracted": "false"}}]}])
+def test_lookup_schema_rejects_malformed_verification(change):
+    out = json.loads(_fixture_for("scholarly_lookup").read_text())
+    out["data"].update(change)
+    with pytest.raises(jsonschema.ValidationError):
+        _validator("scholarly_lookup_response.schema.json").validate(out)
+
+
 @pytest.mark.parametrize("engine", sorted(NEGATIVE_CONTROLS))
 def test_negative_control_is_rejected(engine):
     with pytest.raises(jsonschema.ValidationError):
