@@ -18,6 +18,13 @@ see [SECURITY.md](SECURITY.md) and [LIMITATIONS.md](LIMITATIONS.md).
 `research-scout` returns proposals and never writes to your knowledge base; the human applies
 any change. Retrieval uses public metadata, previews, and public reviews only.
 
+## Networked lookup
+`scripts/net/scholarly_lookup.py` sends your query or reference strings to Crossref, doi.org, and
+OpenAlex. No other service receives them, and it adds no name or e-mail address. The registries
+still see your IP address and the query text. It refuses `mode: "reviewer"` and long inputs, but
+it cannot recognise confidential text: never give it references or phrases from a manuscript you
+review for a journal.
+
 ## No manuscript indexing
 A manuscript under review is privileged material. It is **never** added to a knowledge base,
 index, or map-of-content. The review is returned to you to save next to the manuscript, not

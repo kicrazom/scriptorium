@@ -70,6 +70,7 @@ feature count.
 - ✅ Per-engine bespoke schemas (beyond the shared envelope) — done in v1.2.0; every engine
   has a bespoke response schema + representative fixture + negative control
   (`tests/test_engine_schemas.py`).
+- ✅ Networked reference verification and existing-review search (`net/scholarly_lookup`, v1.4.0).
 - Semantic citation-support, contradiction-detection vs the vault.
 
 ## Principle

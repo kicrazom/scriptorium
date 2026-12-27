@@ -24,7 +24,7 @@ FIXTURE_ALIAS = {"power": "power_sample_size"}
 # Engines whose bespoke schema is delivered by THIS sprint (power already had one).
 SPRINT2_ENGINES = [
     "stat_run", "guideline_check", "citation_parse", "injection_scan",
-    "grimmer", "interim_boundaries", "epistemic_grade",
+    "grimmer", "interim_boundaries", "epistemic_grade", "scholarly_lookup",
 ]
 
 
@@ -92,6 +92,12 @@ NEGATIVE_CONTROLS = {
         "overall_status": "made_up", "overall_confidence": 0.6, "n_findings": 2,  # bad enum
         "finding": {"claim": "x", "status": "working_hypothesis",
                     "confidence": 0.6, "source": "s", "source_independence": 2}}},
+    "scholarly_lookup": {"status": "ok", "data": {
+        "op": "verify_references", "retrieved": "2026-12-27", "caveats": ["c"],
+        "counts": {"fabricated": 1}, "retracted": 0,
+        "results": [{"citation": "x", "status": "fabricated"}],  # never a verdict we give
+        "finding": {"claim": "x", "status": "corroborated_inference",
+                    "confidence": 0.9, "source": "s", "source_independence": 1}}},
 }
 
 

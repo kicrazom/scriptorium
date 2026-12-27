@@ -10,7 +10,7 @@ description: >
   scoping searches, planned query suites, snowball, and recall checks. Pairs with
   the research-scout agent (scout grades credibility + relates to your notes; this
   skill produces the raw structured catalog).
-allowed-tools: [Read, Write, WebSearch, WebFetch]
+allowed-tools: [Read, Write, Bash, WebSearch, WebFetch]
 ---
 
 # literature-search
@@ -98,6 +98,39 @@ calibration), nor for narrative synthesis. This skill produces the raw catalog o
 
 ---
 
+## Lookup engine (use it first when Python is available)
+
+`scripts/net/scholarly_lookup.py` in the plugin directory asks Crossref, doi.org, and OpenAlex
+directly and returns JSON, so identifiers never pass through model memory. Send one JSON object
+on stdin through a quoted heredoc, so that the shell does not interpret quotes in a title:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/net/scholarly_lookup.py" <<'JSON'
+{"op": "search", "kind": "meta_analysis", "query": "\"augmented reality\" AND \"medical education\""}
+JSON
+```
+
+| Question | Request |
+|---|---|
+| Are these references real, correct, not retracted? | `{"op":"verify_references","references":["<DOI or full reference>", ...]}` (max 100) |
+| Does a review or meta-analysis exist already? | `{"op":"search","kind":"review","sort":"newest","query":"..."}` (`kind`: any, review, meta_analysis, trial) |
+| Is the topic saturated? | `{"op":"saturation","query":"...","year_from":2015}` |
+| Snowball from a seed | `{"op":"snowball","doi":"10....","direction":"references"}` (or `citations`) |
+
+Rules:
+
+- `query` takes `AND`, `OR`, `NOT`, brackets, and quoted phrases. `limit` is 50 at most; compare
+  `total` with the number of returned rows and say so when the list is cut.
+- Report `doi_not_registered` and `no_match` as "not found in the registry", never as
+  "fabricated". Read the record behind `found_with_differences` and
+  `doi_points_to_different_title` before you call it an error.
+- `lookup_failed` means no answer. Do not count it as checked.
+- Pass on the `caveats`. For a planned review, tell the user to check PROSPERO by hand.
+- Never use it on a manuscript under confidential review.
+- If the engine is absent or returns an error, use WebSearch / WebFetch as described below.
+
+---
+
 ## Building the query suite (PEO / PICO)
 
 Decompose the question into facets, build one Boolean block per facet, then combine.
@@ -167,8 +200,8 @@ Guidance:
    from the backend's relatedness endpoint; tag added records `snowball` and count
    them separately (`snowball_additional_records`).
 
-8. **Verify a sample.** Re-fetch metadata for ~3 random records; confirm PMID/DOI/title
-   match the note. On any mismatch, correct before writing.
+8. **Verify.** Send every reference of the note to `verify_references`; without the engine,
+   re-fetch metadata for ~3 random records and confirm PMID/DOI/title match the note. On any mismatch, correct before writing.
 
 9. **Emit the note** (write-to-KB) or **return inline** (no KB path). Fill the
    hallucination-control header, search-strategy table, triage table, top-HIGH details,

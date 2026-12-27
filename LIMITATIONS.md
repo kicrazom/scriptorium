@@ -28,6 +28,12 @@ them are not infallible.
 `research-scout` and `literature-search` see only what public APIs and search return. They
 do not bypass paywalls, and coverage gaps in a source become coverage gaps in the result.
 
+## A reference check is not a verdict
+`scholarly_lookup` compares words and numbers. An unmatched reference can be a book, software, or
+a record with a different spelling. A match shows that the work exists, not that it supports the
+sentence that cites it. No retraction notice is not proof that a paper is not retracted. A review
+search in one index can miss reviews, and it does not cover PROSPERO.
+
 ## Peer-review mode cannot verify online references by design
 The `peer-reviewer` path is offline (no network tools) to preserve manuscript
 confidentiality. The trade-off: it cannot check whether a cited reference exists or supports

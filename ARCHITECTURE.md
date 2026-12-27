@@ -42,6 +42,8 @@ Human-reviewed output  (the human approves; nothing auto-written to the knowledg
   backends are refused on the reviewer path by L3.
 - **L2 prompt layer** — agents/skills decide *what* to ask and *how* to phrase findings; they
   call L0/L1 for anything quantitative or factual. Model-agnostic (Opus or a local model).
+- **Networked lookup** (`scripts/net/`) — the one engine that goes online; same envelope as L0,
+  outside `scripts/core/`, refused in reviewer mode.
 - **L3 mode-guard** — defense-in-depth for the Sovereign reviewer path; honest about what it
   can and cannot enforce (it never claims isolation it did not apply). See `SECURITY.md`.
 

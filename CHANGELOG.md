@@ -5,7 +5,18 @@ All notable changes to scriptorium are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-27 — Networked reference verification
+
 ### Added
+- **`scripts/net/scholarly_lookup.py`**: one stdlib-only engine that asks Crossref, doi.org, and
+  OpenAlex directly. `verify_references` checks that a work is registered, that year, volume, first
+  page, and first author agree, and whether Crossref lists a retraction notice; it separates "not
+  registered", "registered with another agency", and "lookup failed", and never says "fabricated".
+  `search` finds existing reviews and meta-analyses, `saturation` counts papers per year, and
+  `snowball` follows references and citations. Refused in reviewer mode; kept out of `scripts/core/`.
+  Response schema, envelope fixture, negative control, and offline tests included.
+- `literature-search` uses the engine (new tool grant: `Bash`).
+- `CITATION.cff` and `.zenodo.json`.
 - **`youtube-research-ingestor` skill (INGEST).** Turns a YouTube URL into a local,
   source-graded research artifact — metadata, transcript (official subtitles first,
   local Whisper fallback), structured summary, an extracted-claims table, references/
@@ -16,6 +27,11 @@ All notable changes to scriptorium are documented here. Format loosely follows
   `field-note-from-url` (provenance note), and `literature-search` (primary-source
   verification). Modes: transcript | summary | claims | scientific-review |
   technical-review | teaching-notes.
+
+### Fixed
+- `plugin.json` and `marketplace.json` still said version 1.0.0, and `plugin.json` and
+  `CONTRIBUTING.md` still said MIT. They now match `LICENSE` (AGPL-3.0-or-later) and the release.
+- CI: ruff pinned below 0.16, which reports 108 new findings on unchanged code.
 
 ### Changed
 - **`codex_cli` backend: provisional → argv-verified.** `codex` (codex-cli 0.139.0) is now

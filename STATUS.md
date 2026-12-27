@@ -23,11 +23,14 @@ Legend — **Type:** `engine`/`lib` = deterministic code · `agent`/`skill` = pr
 | `core/interim_boundaries` | engine | yes | ✅¹ | group-sequential O'Brien-Fleming via gsDesign (R) |
 | `core/grimmer` | engine | yes | ✅¹ | SD granularity consistency via `scrutiny` (R); demotes the known-buggy test 3 (scrutiny #80) to indeterminate |
 | `core/injection_scan` | engine | yes | ✅ | heuristic prompt-injection screen over untrusted docs; 15 curated patterns (ignore/role-reassign/reveal-prompt + append-verbatim, citation-laundering, command/data exfil, base64-obfuscated); hits are findings to report, never directives to obey |
+| `net/scholarly_lookup` | engine (networked) | yes | ✅² | `verify_references`, `search`, `saturation`, `snowball`; asks Crossref, doi.org, OpenAlex; refused in reviewer mode |
 | `kb/` provider | engine | yes | ✅ | `folder`, `obsidian` implemented; `rag`, `cag` are stubs |
 | `guard/egress_guard` | engine | yes | ✅ | defense-in-depth offline enforcement + honest status |
 
 ¹ `interim_boundaries` (R + gsDesign) and `grimmer` (R + scrutiny) tests skip automatically
 where R / the package is absent (e.g. on the default CI runner), and run locally.
+
+² Tests use canned registry answers, so CI proves the logic, not that the live APIs are up.
 
 ### `power_sample_size` — design family coverage
 
@@ -52,6 +55,7 @@ where R / the package is absent (e.g. on the default CI runner), and run locally
 | `statistician` | agent | partial | usable; calls the tested engines above for the operations they cover, degrades to advisory + runnable script otherwise |
 | `power-sample-size` | skill | partial | engine-backed for the eight designs in the table above; other designs agent-guided |
 | `reporting-guideline-check` | skill | partial | rich prose review; a deterministic keyword screen exists for STROBE/CONSORT/PRISMA |
+| `literature-search` | skill | partial | reference checks, review search, saturation, and snowball are engine-backed; relevance triage is model judgment |
 | `epistemic-status` | skill | yes | backed by `lib/epistemic` |
 | `interim-analysis-reviewer` | skill | no | reviews prespecification; *computing* boundaries is the statistician's engine |
 | `field-note-from-url` | skill | no | agent-guided capture with provenance frontmatter |

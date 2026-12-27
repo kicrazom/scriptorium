@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kicrazom/scriptorium/schemas/scholarly_lookup_response.schema.json",
+  "title": "ScholarlyLookupResponse",
+  "description": "Envelope returned by scripts/net/scholarly_lookup.py (networked; Crossref, doi.org, OpenAlex).",
+  "type": "object",
+  "required": ["status"],
+  "properties": {
+    "status": {"type": "string", "enum": ["ok", "error"]},
+    "message": {"type": "string", "description": "Present when status == error."},
+    "data": {
+      "type": "object",
+      "required": ["op", "retrieved", "caveats", "finding"],
+      "properties": {
+        "op": {"enum": ["verify_references", "search", "saturation", "snowball"]},
+        "retrieved": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "caveats": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "total": {"type": "integer", "minimum": 0},
+        "retracted": {"type": "integer", "minimum": 0},
+        "request_url": {"type": "string", "pattern": "^https://api\\.openalex\\.org/"},
+        "counts_by_year": {"type": "object", "additionalProperties": {"type": "integer"}},
+        "results": {"type": "array", "items": {"type": "object"}},
+        "finding": {"$ref": "finding.schema.json"}
+      },
+      "allOf": [
+        {"if": {"properties": {"op": {"const": "verify_references"}}},
+         "then": {"required": ["results", "counts", "retracted"],
+                  "properties": {"results": {"items": {"required": ["citation", "status"], "properties": {"status": {"enum": [
+                    "found", "found_with_differences", "possible_match", "no_match",
+                    "doi_points_to_different_title", "doi_not_registered", "registered_elsewhere", "lookup_failed"]}}}}}}},
+        {"if": {"properties": {"op": {"enum": ["search", "snowball"]}}},
+         "then": {"required": ["total", "results", "request_url"]}},
+        {"if": {"properties": {"op": {"const": "saturation"}}},
+         "then": {"required": ["total", "counts_by_year", "request_url"]}}
+      ]
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"status": {"const": "ok"}}}, "then": {"required": ["data"]}},
+    {"if": {"properties": {"status": {"const": "error"}}}, "then": {"required": ["message"]}}
+  ]
+}

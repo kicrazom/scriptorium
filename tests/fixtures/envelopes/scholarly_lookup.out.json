@@ -1,0 +1,77 @@
+{
+    "status": "ok",
+    "data": {
+        "op": "verify_references",
+        "retrieved": "2026-12-27",
+        "results": [
+            {
+                "citation": "10.1016/S0140-6736(97)11096-0",
+                "lookup": "doi",
+                "status": "found",
+                "record": {
+                    "doi": "10.1016/s0140-6736(97)11096-0",
+                    "title": "RETRACTED: Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children",
+                    "authors": [
+                        "AJ Wakefield",
+                        "SH Murch",
+                        "A Anthony",
+                        "J Linnell",
+                        "DM Casson",
+                        "M Malik",
+                        "M Berelowitz",
+                        "AP Dhillon",
+                        "MA Thomson",
+                        "P Harvey",
+                        "A Valentine",
+                        "SE Davies",
+                        "JA Walker-Smith"
+                    ],
+                    "first_author_family": "Wakefield",
+                    "journal": "The Lancet",
+                    "years": [
+                        1998
+                    ],
+                    "volume": "351",
+                    "issue": "9103",
+                    "pages": "637-641",
+                    "type": "journal-article",
+                    "notices": [
+                        {
+                            "type": "correction",
+                            "doi": "10.1016/s0140-6736(04)15715-2",
+                            "source": "retraction-watch"
+                        },
+                        {
+                            "type": "retraction",
+                            "doi": "10.1016/s0140-6736(10)60175-4",
+                            "source": "retraction-watch"
+                        }
+                    ],
+                    "retracted": true
+                }
+            },
+            {
+                "citation": "10.9999/not.a.real.doi",
+                "lookup": "doi",
+                "status": "doi_not_registered"
+            }
+        ],
+        "counts": {
+            "found": 1,
+            "doi_not_registered": 1
+        },
+        "retracted": 1,
+        "caveats": [
+            "An unmatched reference or unregistered DOI is a lead to check, not proof of fabrication.",
+            "No retraction notice in Crossref is not proof that a paper is not retracted.",
+            "A match shows that the work exists, not that it supports the citing sentence."
+        ],
+        "finding": {
+            "claim": "2 reference(s) checked: doi_not_registered 1, found 1; retraction notice on 1",
+            "status": "corroborated_inference",
+            "confidence": 0.9,
+            "source": "scripts/net/scholarly_lookup.py#run=09e752b5611f:verify_references",
+            "source_independence": 1
+        }
+    }
+}

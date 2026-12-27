@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use Scriptorium, please cite it with these metadata."
+type: software
+title: "Scriptorium: a rigor and audit layer for scientific work"
+authors:
+  - family-names: Minarowski
+    given-names: Łukasz
+    orcid: "https://orcid.org/0000-0002-2536-3508"
+    affiliation: "Medical University of Bialystok"
+version: 1.4.0
+date-released: 2026-12-27
+doi: 10.5281/zenodo.20604541
+license: AGPL-3.0-or-later
+repository-code: "https://github.com/kicrazom/scriptorium"
